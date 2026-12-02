@@ -10,7 +10,7 @@ what those rebuilds cost at list price.
     python3 analyze_cache.py --since 2026-08-01 --split 2026-09-21
     python3 analyze_cache.py --json > usage.json
 
-Prices are USD per MTok from platform.claude.com (checked 2026-09-22). A
+Prices are USD per MTok from platform.claude.com (checked 2026-12-01). A
 subscription is not billed per token; the dollars are what the same traffic
 would cost on the API, which is the number worth optimising either way.
 """
@@ -24,20 +24,28 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-# base input $/MTok, and the cache-read multiplier (Fable/Mythos 5.1 read at 0.025x)
+# base input $/MTok, and the cache-read multiplier. The first key contained in the
+# model id wins, so a specific version comes before its family.
+# Fable/Mythos 5.1 and 5.2 read at 0.025x, Opus 5.5 and Sonnet 5.5 at 0.05x.
+# Haiku 5.5 is $0.10 for prompts up to 100k tokens and $0.50 above; this uses $0.10.
 PRICES = [
+    ("fable-5-2", 8.0, 0.025),
+    ("mythos-5-2", 8.0, 0.025),
     ("fable-5-1", 10.0, 0.025),
     ("mythos-5-1", 10.0, 0.025),
     ("fable", 10.0, 0.1),
     ("mythos", 10.0, 0.1),
+    ("opus-5-5", 4.0, 0.05),
     ("opus-4-5", 5.0, 0.1),
     ("opus-4-6", 5.0, 0.1),
     ("opus-4-7", 5.0, 0.1),
     ("opus-4-8", 5.0, 0.1),
     ("opus-5", 5.0, 0.1),
     ("opus", 15.0, 0.1),
+    ("sonnet-5-5", 2.0, 0.05),
     ("sonnet-5", 2.0, 0.1),
     ("sonnet", 3.0, 0.1),
+    ("haiku-5-5", 0.1, 0.1),
     ("haiku-4", 1.0, 0.1),
     ("haiku", 0.8, 0.1),
 ]

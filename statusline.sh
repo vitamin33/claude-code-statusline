@@ -115,14 +115,18 @@ fmt_dur() {
 }
 
 # Base input $/MTok, from platform.claude.com prompt-caching pricing (checked
-# 2026-09-22). Empty = unknown model, so no dollar figure rather than a wrong one.
+# 2026-12-01). Empty = unknown model, so no dollar figure rather than a wrong one.
+# Order matters: the first pattern that matches wins.
 input_price() {
   case "$1" in
+    *fable-5-2*|*mythos-5-2*) echo 8 ;;
     *fable*|*mythos*) echo 10 ;;
+    *opus-5-5*) echo 4 ;;
     *opus-4-[5-9]*|*opus-5*) echo 5 ;;
     *opus*) echo 15 ;;
     *sonnet-5*) echo 2 ;;
     *sonnet*) echo 3 ;;
+    *haiku-5-5*) echo 0.1 ;;
     *haiku-4*) echo 1 ;;
     *) echo "" ;;
   esac
