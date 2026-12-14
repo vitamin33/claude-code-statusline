@@ -30,7 +30,11 @@ Over 53 days and 68,700 requests of my own transcripts, the prompt-cache hit
 ratio was already **97.5%** — Claude Code's caching works. What cost money was
 the other 2.5%: **1,119 cache rebuilds, $4,612 at list price, 24% of all spend.**
 57% of that came from one cause: leaving a 400k+ session idle for over an hour,
-then sending one more message. Another 24% came from switching models mid-session.
+then sending one more message. I first blamed model switches for a second big
+share. That count mixed in subagents that run on another model. A second run
+that counts each thread on its own (`analyze_cache_threads.py`) found 21
+model-switch rebuilds costing $69 of $2,362. A model change inside the main
+conversation still rebuilt the cache every time, 27 times out of 27.
 
 Both are avoidable if you can see them coming. Full numbers and method:
 [docs/cache-economics.md](docs/cache-economics.md).
