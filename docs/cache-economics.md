@@ -15,7 +15,11 @@ it.
   price — 24% of all spend** ($87 a day).
 - **57% of that came from one habit**: leaving a big session idle for over an
   hour, then sending one more message. Average prefix rebuilt: 487k tokens.
-- **Switching models mid-session** was the second cause: 350 rebuilds, $1,114.
+- I first called **switching models mid-session** the second cause, with 350
+  rebuilds and $1,114. That count mixed in subagents running on another model.
+  A second run that counts each thread on its own found 21 model-switch
+  rebuilds costing $69 of $2,362 in rebuild spend. See the correction in
+  section 3.
 - **53% of all requests ran above 200k tokens**, where a rebuild costs most.
   84% of rebuild dollars came from prefixes of 300k tokens or more.
 - Three days after adding warnings for these, the numbers are inside the
@@ -71,22 +75,43 @@ long ago, and on which model.
 ```
 cold rebuild cause                          n  share         $  $ share  avg prefix
 idle > 1h (TTL expired)                   403    36%  $2643.96      57%       487k
-model switch                              350    31%  $1114.48      24%       248k
+model switch (first count, see note)      350    31%  $1114.48      24%       248k
 context edited (compact/tools/rewrite)    260    23%  $ 490.22      11%       169k
 idle 5m-1h                                 78     7%  $ 327.39       7%       335k
 session start / resume                     28     3%  $  36.30       1%       129k
 ```
+
+**Correction to the model switch row.** The first count mixed in subagents
+that run on another model, so 350 and $1,114 are too high. The corrected
+count is in the paragraph below. I did not recompute the other rows of this
+table with the new rule, so read them as first-study numbers.
 
 **Idle over an hour** is the big one. Claude Code uses the 1-hour cache TTL.
 Walk away from a 487k-token session for 61 minutes, come back, type "ok
 continue", and that message costs $4.87 on Opus (487k × $5/MTok × 2) before it
 does anything. I did this 403 times.
 
-**Model switches** surprised me. `/model` mid-session invalidates the whole
-prefix because the cache is per model. 350 times, average 248k tokens. The
-typical pattern: start on Opus, hit something hard, switch to Fable "just for
-this step" — and pay to rebuild the prefix at Fable's $20/MTok write rate,
-then again on the way back.
+**Model switches** are a real cause, but a small one. I first counted 350 of
+them at $1,114, and that was wrong. The first script looked at the request
+before each rebuild in the same session. A session holds the main
+conversation and its subagents together. When a subagent on another model
+started right after a main request, the script saw two models in a row and
+called it a model switch.
+
+`analyze_cache_threads.py` counts the main conversation and each subagent as
+separate threads. Over 2026-10-20 to 2026-11-18 it found 21 model-switch
+rebuilds costing $69 of $2,362 in rebuild spend. On the 45,124 requests that
+still exist from the first period, the old rule finds 212 model switches and
+the new rule finds 76. I have no corrected dollar figure for the first period,
+because part of its logs is gone.
+
+A model change inside the main conversation still rebuilt the cache every
+time, 27 times out of 27 in those 30 days. `/model` mid-session invalidates
+the prefix because the cache is per model. The typical pattern: start on Opus,
+hit something hard, switch to Fable "just for this step", and pay to rebuild
+the prefix at Fable's write rate, then again on the way back. The 24% of spend
+on rebuilds does not depend on this correction, because it is a sum over all
+rebuilds whatever caused them.
 
 **Context edited** covers compaction, an MCP server reconnecting (the tool
 list changes, so the prefix changes), and Claude Code rewriting an earlier
@@ -123,7 +148,7 @@ Each finding maps to one segment of the status line in this repo:
 | Finding | Status-line response |
 |---|---|
 | Idle > 1h is 57% of rebuild $ | `ttl59m` countdown, yellow under 5 min; when cold, `cache ❄ cold · next msg ≈$4.87` — a price, not a token count |
-| Model switch is 24% | `model switch at 708k re-caches everything ≈$14 — /clear first if the task allows`, shown for 10 minutes after a switch above 300k |
+| Model switches: 27 of 27 in the main conversation rebuilt; 21 rebuilds, $69 of $2,362 in the second run | `model switch at 708k re-caches everything ≈$14 — /clear first if the task allows`, shown for 10 minutes after a switch above 300k |
 | Size is the multiplier | Context graded by tokens on 1M windows: yellow at 300k, red at 500k, with "each request re-reads all of it" |
 | Lifetime ratio hides current state | `req 98%` — cache share of the *last* request, yellow under 50% |
 | No feel for what a turn costs | `last $0.08` and `$6/h` from a per-session cost log |
@@ -158,11 +183,17 @@ reproduces the comparison.
 - The 50k threshold for "rebuild" is a judgment. Lowering it to 20k adds many
   small events and few dollars; raising it to 100k drops a third of events and
   6% of dollars. The dollar conclusions do not move.
-- Cause attribution is a heuristic on gap and model. A rebuild after both a
-  long gap and a model switch is counted as a model switch. The
+- Cause attribution is a heuristic on gap and model. In this first study, a
+  rebuild after both a long gap and a model switch is counted as a model
+  switch, and the request before it is taken from the whole session, subagents
+  included. That is how subagents on another model were counted as switches.
+  `analyze_cache_threads.py` fixes it by counting each thread on its own and
+  by counting a long break before a model switch. The
   `prompt_cache.miss_causes` field Claude Code now sends to the status line
   is the authoritative version going forward.
-- Subagent requests are included. They have small prefixes and rarely rebuild.
+- Subagent requests are included. They have small prefixes. In the second run
+  a subagent starting was the most common rebuild cause, 619 rebuilds costing
+  $132, so they do rebuild.
 - Prices are list; Anthropic changes them. `PRICES` in the script is the
   single place to edit.
 - One user, one style of work (long-lived sessions, big contexts, lots of
