@@ -204,6 +204,7 @@ Two things are recorded so a decision can be made on data rather than a guess:
 python3 analyze_cache.py                                    # last 60 days, per day
 python3 analyze_cache.py --since 2026-08-01 --causes        # why each rebuild happened
 python3 analyze_cache.py --split 2026-09-21                 # before / after a change
+python3 analyze_breaks.py --since 2026-10-20                # what each return after >1h cost
 ```
 
 It reads `~/.claude/projects/**/*.jsonl`, takes one usage record per request,
