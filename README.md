@@ -37,7 +37,11 @@ model-switch rebuilds costing $69 of $2,362. A model change inside the main
 conversation still rebuilt the cache every time, 27 times out of 27.
 
 Both are avoidable if you can see them coming. Full numbers and method:
-[docs/cache-economics.md](docs/cache-economics.md).
+[docs/cache-economics.md](docs/cache-economics.md). A second count two months
+later, with a correction to the first: [24% of my Claude Code spend was
+prompt-cache rebuilds](https://serbyn.io/blog/claude-code-prompt-cache-rebuild-cost).
+What each trigger looked like in the logs: [what triggers a Claude Code
+prompt-cache rebuild](https://serbyn.io/blog/claude-code-prompt-cache-rebuild-triggers).
 
 The second thing that cost me was invisible from inside any one session: with
 eight sessions open across four repos, the 5-hour and 7-day limits are shared,
