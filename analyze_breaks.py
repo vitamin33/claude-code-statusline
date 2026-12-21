@@ -53,7 +53,12 @@ def load(root: Path, since: date, until: date):
                     if row.get("subtype") == "compact_boundary":
                         meta = row.get("compactMetadata") or {}
                         compacts[sid].append(
-                            (ts(row["timestamp"]), meta.get("trigger", "?"))
+                            (
+                                ts(row["timestamp"]),
+                                meta.get("trigger", "?"),
+                                meta.get("preTokens"),
+                                meta.get("postTokens"),
+                            )
                         )
                         continue
                     if row.get("type") != "assistant":
@@ -193,10 +198,28 @@ def main():
     for (tr, when), v in sorted(split.items(), key=lambda kv: -len(kv[1])):
         print(f"{tr + ', ' + when:<36} {len(v):>8} {sum(x[0] for x in v) / len(v) / 1000:>9.0f}k {sum(x[1] for x in v) / len(v):>7.2f}")
     trig = defaultdict(int)
+    pre = defaultdict(list)
+    post = defaultdict(list)
     for cs in compacts.values():
-        for t, tr in cs:
+        for t, tr, pre_tok, post_tok in cs:
             if since <= t.date() <= until:
                 trig[tr] += 1
+                if pre_tok:
+                    pre[tr].append(pre_tok)
+                if post_tok:
+                    post[tr].append(post_tok)
+    print("\ncontext size when a compaction started (preTokens in the log)")
+    print("trigger      n   under 200k  200k-300k  300k-400k  400k-600k  600k+   median   median after")
+    for tr, v in sorted(pre.items()):
+        v.sort()
+        cuts = [200_000, 300_000, 400_000, 600_000]
+        counts = [0] * 5
+        for x in v:
+            counts[sum(x >= c for c in cuts)] += 1
+        med_post = sorted(post[tr])[len(post[tr]) // 2] if post[tr] else 0
+        print(
+            f"{tr:<8} {len(v):>5} {counts[0]:>11} {counts[1]:>10} {counts[2]:>10} {counts[3]:>10} {counts[4]:>6} {v[len(v) // 2] / 1000:>7.0f}k {med_post / 1000:>13.0f}k"
+        )
     print("compactions in window by trigger:", dict(trig))
     print("returns with a model switch:", sum(r["switch"] for r in returns))
 
